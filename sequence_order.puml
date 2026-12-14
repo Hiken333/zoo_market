@@ -1,0 +1,40 @@
+@startuml
+autonumber
+actor "Покупатель" as Buyer
+participant "PWA (Svelte 5)" as Web
+participant "API (Bun + Elysia)" as API
+database "PostgreSQL" as DB
+participant "1С / 3PL Склад" as Stock
+participant "ЮKassa / Тинькофф" as Pay
+participant "СДЭК / Яндекс" as Delivery
+participant "Mindbox / SMS" as Notif
+
+Buyer -> Web: Оформляет заказ, выбирает доставку и бонусы
+Web -> API: POST /api/v1/orders (Idempotency-Key)
+API -> DB: Проверить корзину и лимит бонусов (до 30%)
+API -> Stock: Зарезервировать остатки на 15 минут
+
+alt Остатков достаточно
+    Stock --> API: Резерв подтвержден
+    API -> DB: Сохранить заказ (status = awaiting_payment)
+    API -> Pay: Создать платежную сессию со сплитом по селлерам
+    Pay --> API: confirmation_url, external_id
+    API --> Web: 201 Created (order_id, confirmation_url)
+    Web --> Buyer: Переход на форму оплаты
+
+    Buyer -> Pay: Оплачивает картой или через СБП
+    Pay --> API: Webhook payment.succeeded (подпись проверена)
+
+    API -> DB: Обновить заказ (paid), зафиксировать payment_splits
+    API -> Stock: Подтвердить списание резерва и сборку
+    API -> Delivery: Создать заявку на доставку (если не самовывоз)
+    Delivery --> API: external_tracking_id, ETA
+    API -> DB: Начислить бонусные баллы
+    API -> Notif: Отправить чек и трек-номер (SMS / Push)
+    Notif --> Buyer: Уведомление об оплате и доставке
+else Товара не хватает
+    Stock --> API: Отказ в резерве
+    API --> Web: 409 OUT_OF_STOCK (список позиций)
+    Web --> Buyer: Предложение изменить корзину или магазин
+end
+@enduml

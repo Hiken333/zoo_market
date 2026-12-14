@@ -1,0 +1,36 @@
+@startuml
+autonumber
+actor "Владелец питомца" as User
+participant "PWA (Svelte 5)" as Web
+participant "API (Bun + Elysia)" as API
+database "PostgreSQL" as DB
+participant "МИС (Ветменеджер / Енот)" as MIS
+participant "Mindbox / SMS" as Notif
+
+User -> Web: Выбирает ветклинику, услугу и профиль питомца
+Web -> API: GET /api/v1/partners/{id}/slots?serviceId=...&date=...
+API -> MIS: Запросить свободные тайм-слоты врача
+MIS --> API: Список доступных слотов
+API --> Web: 200 OK (slots)
+Web --> User: Отображает свободное время
+
+User -> Web: Подтверждает время записи
+Web -> API: POST /api/v1/appointments
+API -> DB: Прочитать данные питомца (порода, возраст, ветпаспорт)
+API -> MIS: Создать бронь слота с данными клиента и питомца
+
+alt Слот свободен
+    MIS --> API: external_mis_appointment_id, status = confirmed
+    API -> DB: Сохранить запись в appointments
+    API -> Notif: Отправить подтверждение записи (SMS / WhatsApp)
+    Notif --> User: Подтверждение и напоминание за 24 часа
+    API --> Web: 201 Created (appointment)
+else Слот уже занят
+    MIS --> API: 409 SLOT_TAKEN
+    API --> Web: 409 SLOT_TAKEN + обновленный список слотов
+    Web --> User: Предлагает выбрать другое время
+else МИС временно недоступна
+    API --> Web: 503 PARTNER_UNAVAILABLE
+    Web --> User: Сообщение о временной недоступности записи
+end
+@enduml

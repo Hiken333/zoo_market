@@ -1,0 +1,31 @@
+@startuml
+autonumber
+actor "Владелец питомца" as User
+participant "PWA (Svelte 5)" as Web
+participant "API (Bun + Elysia)" as API
+database "PostgreSQL" as DB
+participant "CloudPayments / Виджет НКО" as Widget
+participant "Счет приюта (НКО)" as NKO
+participant "Mindbox / Push" as Notif
+
+User -> Web: Выбирает приют, сумму (>= 100 руб.) и режим (разово / подписка)
+Web -> API: POST /api/v1/donations (или /donations/subscriptions)
+API -> DB: Проверить верификацию приюта (is_verified = true)
+API -> Widget: Инициализировать прямой перевод на реквизиты НКО
+Widget --> Web: Параметры виджета оплаты
+
+User -> Widget: Подтверждает перевод картой (и согласие на автосписание)
+
+alt Перевод выполнен успешно
+    Widget -> NKO: Прямое зачисление 100% суммы на счет НКО
+    Widget --> API: Webhook donation.succeeded (external_tx_id)
+    API -> DB: Зафиксировать донат и начислить карму / баллы
+    API -> Notif: Отправить подтверждение и чек от НКО
+    Notif --> User: Push / Email с благодарностью
+else Оплата отклонена
+    Widget --> API: Webhook donation.failed
+    note over API, DB: Средства не списываются, карма не начисляется
+    API --> Web: Статус failed
+    Web --> User: Сообщение об ошибке оплаты
+end
+@enduml
