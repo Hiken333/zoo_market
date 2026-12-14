@@ -1,0 +1,4631 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Pet Ecosystem Platform API",
+    "version": "1.0.0",
+    "description": "REST API распределенной e-commerce и сервисной экосистемы для владельцев питомцев (сеть зоомагазинов «Зоология», SaaS-ядро для франшизы). Backend реализован на стеке Bun + Elysia, полнотекстовый поиск работает на Meilisearch, основное хранилище данных построено на PostgreSQL 16.",
+    "contact": {
+      "name": "Pet Ecosystem Team",
+      "url": "https://github.com/Hiken333/zoo_market"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.pet-ecosystem.ru/api/v1",
+      "description": "Продакшн-контур"
+    },
+    {
+      "url": "https://sandbox-api.pet-ecosystem.ru/api/v1",
+      "description": "Тестовый стенд (песочница)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Вход по номеру телефона (SMS OTP) и управление JWT-сессиями"
+    },
+    {
+      "name": "Profile",
+      "description": "Профиль клиента, адреса доставки и избранные товары"
+    },
+    {
+      "name": "Pets",
+      "description": "Профили питомцев для персонализации каталога и записи в клиники"
+    },
+    {
+      "name": "Catalog",
+      "description": "Категории, товары, остатки по магазинам/складам и отзывы"
+    },
+    {
+      "name": "Search",
+      "description": "Полнотекстовый поиск Meilisearch с автоисправлением опечаток"
+    },
+    {
+      "name": "Stores",
+      "description": "Офлайн-магазины (точки самовывоза) и 3PL-склады"
+    },
+    {
+      "name": "Sellers",
+      "description": "Кабинет стороннего селлера (схемы 3PL, FBS, Drop-shipping)"
+    },
+    {
+      "name": "Cart",
+      "description": "Корзина покупателя"
+    },
+    {
+      "name": "Orders",
+      "description": "Оформление, просмотр и отмена заказов"
+    },
+    {
+      "name": "Payments",
+      "description": "Онлайн-оплата, сплитование платежей и электронные чеки"
+    },
+    {
+      "name": "Delivery",
+      "description": "Расчет логистики (СДЭК, Яндекс.Доставка, Достависта) и трекинг"
+    },
+    {
+      "name": "Loyalty",
+      "description": "Бонусные баллы, карма и кросс-маркетинг партнерской сети"
+    },
+    {
+      "name": "Recommendations",
+      "description": "Персональные подборки товаров и сбор поведенческих событий"
+    },
+    {
+      "name": "Shelters",
+      "description": "Проверенные приюты и НКО, прямые донаты и подписки"
+    },
+    {
+      "name": "Listings",
+      "description": "Витрина проверенных питомников (агрегатор без доставки животных)"
+    },
+    {
+      "name": "Moderation",
+      "description": "Очередь ручной проверки объявлений питомников"
+    },
+    {
+      "name": "Partners",
+      "description": "Ветклиники (МИС), груминг, выгул, верификация паспортов и записи"
+    },
+    {
+      "name": "Notifications",
+      "description": "Омниканальные уведомления (Mindbox, SMS, WhatsApp, Push)"
+    },
+    {
+      "name": "Integrations",
+      "description": "Администрирование, обмен с 1С/3PL и входящие вебхуки"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/auth/otp/request": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Запросить SMS-код подтверждения",
+        "operationId": "requestOtp",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "+79141234567"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Код отправлен по SMS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "expiresInSeconds": {
+                      "type": "integer",
+                      "example": 180
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/auth/otp/verify": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Подтвердить SMS-код и получить пару JWT-токенов",
+        "operationId": "verifyOtp",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone",
+                  "code"
+                ],
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "example": "+79141234567"
+                  },
+                  "code": {
+                    "type": "string",
+                    "example": "482910"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешная авторизация",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokens"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Обновить access-токен по refresh-токену",
+        "operationId": "refreshToken",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "refreshToken"
+                ],
+                "properties": {
+                  "refreshToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Новая пара токенов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokens"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Завершить текущую сессию",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Сессия отозвана"
+          }
+        }
+      }
+    },
+    "/me": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Получить профиль текущего пользователя",
+        "operationId": "getMyProfile",
+        "responses": {
+          "200": {
+            "description": "Профиль пользователя",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Обновить данные профиля",
+        "operationId": "updateMyProfile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновленный профиль",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/addresses": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Список адресов доставки пользователя",
+        "operationId": "listMyAddresses",
+        "responses": {
+          "200": {
+            "description": "Список адресов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserAddress"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Добавить адрес доставки",
+        "operationId": "createMyAddress",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserAddressInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Адрес создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserAddress"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/addresses/{addressId}": {
+      "delete": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Удалить адрес доставки",
+        "operationId": "deleteMyAddress",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AddressId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Адрес удален"
+          }
+        }
+      }
+    },
+    "/me/favorites": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Список избранных товаров",
+        "operationId": "listFavorites",
+        "responses": {
+          "200": {
+            "description": "Избранные товары",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Product"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/favorites/{productId}": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Добавить товар в избранное",
+        "operationId": "addFavorite",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProductId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Товар добавлен в избранное"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Удалить товар из избранного",
+        "operationId": "removeFavorite",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProductId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Товар удален из избранного"
+          }
+        }
+      }
+    },
+    "/me/pets": {
+      "get": {
+        "tags": [
+          "Pets"
+        ],
+        "summary": "Получить профили питомцев пользователя",
+        "operationId": "listPets",
+        "responses": {
+          "200": {
+            "description": "Список питомцев",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PetProfile"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Pets"
+        ],
+        "summary": "Создать профиль питомца",
+        "operationId": "createPet",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetProfileInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Профиль питомца создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/pets/{petId}": {
+      "patch": {
+        "tags": [
+          "Pets"
+        ],
+        "summary": "Обновить профиль питомца",
+        "operationId": "updatePet",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PetId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetProfileInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Профиль питомца обновлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetProfile"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Pets"
+        ],
+        "summary": "Удалить профиль питомца",
+        "operationId": "deletePet",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PetId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Профиль удален"
+          }
+        }
+      }
+    },
+    "/categories": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Получить дерево категорий каталога",
+        "operationId": "listCategories",
+        "security": [],
+        "parameters": [
+          {
+            "name": "species",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PetSpecies"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список категорий",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Category"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Каталог товаров с фильтрацией и пагинацией",
+        "operationId": "listProducts",
+        "security": [],
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "species",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PetSpecies"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "inStockOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "minPrice",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Страница товаров",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/{productId}": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Карточка товара",
+        "operationId": "getProduct",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProductId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Подробная карточка товара",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/products/{productId}/availability": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Остатки товара по магазинам сети и 3PL-складам",
+        "operationId": "getProductAvailability",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProductId"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список остатков по складам",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StoreStockItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/products/{productId}/reviews": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Отзывы на товар",
+        "operationId": "listProductReviews",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProductId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список отзывов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductReview"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Оставить отзыв на товар",
+        "operationId": "createProductReview",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProductId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "rating"
+                ],
+                "properties": {
+                  "rating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "comment": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Отзыв создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductReview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Полнотекстовый поиск Meilisearch с автоисправлением и учетом питомца",
+        "operationId": "searchCatalog",
+        "security": [],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Поисковый запрос (поддерживаются опечатки и синонимы)"
+          },
+          {
+            "name": "petId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Необязательный ID питомца для бустинга релевантных товаров"
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Результаты поиска",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "correctedQuery": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores": {
+      "get": {
+        "tags": [
+          "Stores"
+        ],
+        "summary": "Список магазинов сети и точек самовывоза",
+        "operationId": "listStores",
+        "security": [],
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список магазинов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Store"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{storeId}": {
+      "get": {
+        "tags": [
+          "Stores"
+        ],
+        "summary": "Карточка магазина с графиком работы и координатами",
+        "operationId": "getStore",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StoreId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Информация о магазине",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Store"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sellers/me/products": {
+      "get": {
+        "tags": [
+          "Sellers"
+        ],
+        "summary": "Список товаров стороннего селлера",
+        "operationId": "listSellerProducts",
+        "responses": {
+          "200": {
+            "description": "Товары селлера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Product"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sellers"
+        ],
+        "summary": "Разместить товар селлера (3PL / FBS / Drop-shipping)",
+        "operationId": "createSellerProduct",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerProductInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Товар создан",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sellers/me/products/{productId}": {
+      "patch": {
+        "tags": [
+          "Sellers"
+        ],
+        "summary": "Обновить цену, описание или остатки FBS",
+        "operationId": "updateSellerProduct",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProductId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerProductInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Товар обновлен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sellers/me/orders": {
+      "get": {
+        "tags": [
+          "Sellers"
+        ],
+        "summary": "Список заказов для отгрузки селлером",
+        "operationId": "listSellerOrders",
+        "responses": {
+          "200": {
+            "description": "Заказы селлера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Order"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cart": {
+      "get": {
+        "tags": [
+          "Cart"
+        ],
+        "summary": "Получить текущую корзину покупателя",
+        "operationId": "getCart",
+        "responses": {
+          "200": {
+            "description": "Содержимое корзины",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Cart"
+        ],
+        "summary": "Очистить корзину",
+        "operationId": "clearCart",
+        "responses": {
+          "204": {
+            "description": "Корзина очищена"
+          }
+        }
+      }
+    },
+    "/cart/items": {
+      "post": {
+        "tags": [
+          "Cart"
+        ],
+        "summary": "Добавить позицию в корзину",
+        "operationId": "addCartItem",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "productId",
+                  "quantity"
+                ],
+                "properties": {
+                  "productId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновленная корзина",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cart/items/{itemId}": {
+      "patch": {
+        "tags": [
+          "Cart"
+        ],
+        "summary": "Изменить количество товара в корзине",
+        "operationId": "updateCartItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ItemId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "quantity"
+                ],
+                "properties": {
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обновленная корзина",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Cart"
+        ],
+        "summary": "Удалить позицию из корзины",
+        "operationId": "removeCartItem",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ItemId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Обновленная корзина",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "История заказов покупателя",
+        "operationId": "listOrders",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список заказов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Order"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Создать заказ, зарезервировать остатки и получить ссылку на онлайн-оплату",
+        "operationId": "createOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Заказ создан, резерв установлен на 15 минут",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCreatedResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Недостаточно остатков в 1С или на 3PL-складе (OUT_OF_STOCK)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Получить детали заказа",
+        "operationId": "getOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Информация о заказе",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/cancel": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Отменить заказ и инициировать возврат средств",
+        "operationId": "cancelOrder",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Заказ отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/receipt": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Получить ссылку на электронный фискальный чек (54-ФЗ)",
+        "operationId": "getOrderReceipt",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ссылка на электронный чек",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "receiptUrl": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "issuedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/{paymentId}": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Статус платежа",
+        "operationId": "getPayment",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PaymentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Данные платежа",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/payments/{paymentId}/splits": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Детализация сплитования платежа между селлерами и платформой",
+        "operationId": "getPaymentSplits",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PaymentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список долей сплита",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentSplit"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/delivery/quote": {
+      "post": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Рассчитать стоимость и сроки доставки (СДЭК, Яндекс.Доставка, Достависта)",
+        "operationId": "quoteDelivery",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "city",
+                  "totalWeightGrams"
+                ],
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  },
+                  "addressId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "totalWeightGrams": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Варианты доставки с ценой и сроками",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryQuoteOption"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orders/{orderId}/tracking": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Трекинг статуса доставки заказа",
+        "operationId": "getOrderTracking",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Актуальный статус доставки",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shipment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/loyalty/account": {
+      "get": {
+        "tags": [
+          "Loyalty"
+        ],
+        "summary": "Баланс бонусных баллов, карма и уровень лояльности",
+        "operationId": "getLoyaltyAccount",
+        "responses": {
+          "200": {
+            "description": "Бонусный счет пользователя",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltyAccount"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/loyalty/transactions": {
+      "get": {
+        "tags": [
+          "Loyalty"
+        ],
+        "summary": "История начислений и списаний баллов",
+        "operationId": "listLoyaltyTransactions",
+        "responses": {
+          "200": {
+            "description": "Список операций лояльности",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LoyaltyTransaction"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/loyalty/preview": {
+      "post": {
+        "tags": [
+          "Loyalty"
+        ],
+        "summary": "Предварительный расчет максимального списания бонусов (до 30%)",
+        "operationId": "previewLoyaltyRedemption",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "orderSubtotal"
+                ],
+                "properties": {
+                  "orderSubtotal": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Доступный лимит списания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "maxRedeemablePoints": {
+                      "type": "integer"
+                    },
+                    "estimatedAccrualPoints": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recommendations": {
+      "get": {
+        "tags": [
+          "Recommendations"
+        ],
+        "summary": "Персональная витрина товаров с учетом профиля питомца и истории",
+        "operationId": "getRecommendations",
+        "parameters": [
+          {
+            "name": "petId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 12
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Рекомендованные товары",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Product"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "post": {
+        "tags": [
+          "Recommendations"
+        ],
+        "summary": "Записать поведенческое событие для рекомендаций и CDP Mindbox",
+        "operationId": "trackUserEvent",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "eventType",
+                  "entityType",
+                  "entityId"
+                ],
+                "properties": {
+                  "eventType": {
+                    "type": "string",
+                    "enum": [
+                      "view",
+                      "search",
+                      "favorite",
+                      "cart_add",
+                      "purchase"
+                    ]
+                  },
+                  "entityType": {
+                    "type": "string",
+                    "enum": [
+                      "product",
+                      "listing",
+                      "partner"
+                    ]
+                  },
+                  "entityId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "petId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Событие принято в обработку"
+          }
+        }
+      }
+    },
+    "/shelters": {
+      "get": {
+        "tags": [
+          "Shelters"
+        ],
+        "summary": "Каталог проверенных приютов (НКО)",
+        "operationId": "listShelters",
+        "security": [],
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список приютов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Shelter"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/shelters/{shelterId}": {
+      "get": {
+        "tags": [
+          "Shelters"
+        ],
+        "summary": "Карточка приюта с прогрессом сбора",
+        "operationId": "getShelter",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ShelterId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Карточка приюта",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shelter"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/donations": {
+      "get": {
+        "tags": [
+          "Shelters"
+        ],
+        "summary": "История пожертвований пользователя",
+        "operationId": "listDonations",
+        "responses": {
+          "200": {
+            "description": "Список донатов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Donation"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Shelters"
+        ],
+        "summary": "Инициировать прямой перевод в приют через виджет НКО",
+        "operationId": "createDonation",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "shelterId",
+                  "amount"
+                ],
+                "properties": {
+                  "shelterId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "minimum": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Сессия прямого перевода в НКО создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DonationSession"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/donations/subscriptions": {
+      "get": {
+        "tags": [
+          "Shelters"
+        ],
+        "summary": "Активные ежемесячные подписки на донаты",
+        "operationId": "listDonationSubscriptions",
+        "responses": {
+          "200": {
+            "description": "Список подписок",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DonationSubscription"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Shelters"
+        ],
+        "summary": "Оформить ежемесячную подписку на помощь приюту",
+        "operationId": "createDonationSubscription",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "shelterId",
+                  "monthlyAmount",
+                  "billingDay"
+                ],
+                "properties": {
+                  "shelterId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "monthlyAmount": {
+                    "type": "number",
+                    "minimum": 100
+                  },
+                  "billingDay": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 28
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Подписка создана",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DonationSubscription"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/donations/subscriptions/{subscriptionId}": {
+      "patch": {
+        "tags": [
+          "Shelters"
+        ],
+        "summary": "Поставить подписку на паузу или изменить сумму",
+        "operationId": "updateDonationSubscription",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubscriptionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "monthlyAmount": {
+                    "type": "number",
+                    "minimum": 100
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "paused"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Подписка обновлена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DonationSubscription"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Shelters"
+        ],
+        "summary": "Отменить подписку на донаты",
+        "operationId": "cancelDonationSubscription",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SubscriptionId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Подписка отменена"
+          }
+        }
+      }
+    },
+    "/listings": {
+      "get": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Витрина объявлений проверенных питомников",
+        "operationId": "listPetListings",
+        "security": [],
+        "parameters": [
+          {
+            "name": "species",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PetSpecies"
+            }
+          },
+          {
+            "name": "breed",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список объявлений питомников",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PetListing"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Создать объявление питомника и отправить на модерацию",
+        "operationId": "createPetListing",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetListingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Объявление отправлено на модерацию",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetListing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listings/{listingId}": {
+      "get": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Карточка объявления питомника",
+        "operationId": "getPetListing",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ListingId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Детали объявления",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetListing"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Доработать объявление после замечаний модератора",
+        "operationId": "updatePetListing",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ListingId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetListingInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Объявление обновлено и повторно отправлено на проверку",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetListing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listings/{listingId}/reserve": {
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Забронировать животное для личной встречи в питомнике на 24 часа",
+        "operationId": "reservePetListing",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ListingId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Бронь установлена на 24 часа",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetListing"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/ErrorResponse"
+          }
+        }
+      }
+    },
+    "/listings/{listingId}/promote": {
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Подключить платное продвижение объявления питомника",
+        "operationId": "promotePetListing",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ListingId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "tariff"
+                ],
+                "properties": {
+                  "tariff": {
+                    "type": "string",
+                    "enum": [
+                      "highlight",
+                      "top",
+                      "premium"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ссылка на оплату пакета продвижения",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "confirmationUrl": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/listings/{listingId}/report": {
+      "post": {
+        "tags": [
+          "Listings"
+        ],
+        "summary": "Отправить жалобу на объявление",
+        "operationId": "reportPetListing",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ListingId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Жалоба передана в очередь модерации"
+          }
+        }
+      }
+    },
+    "/moderation/listings": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Получить очередь объявлений на ручную модерацию (SLA 4ч)",
+        "operationId": "listModerationQueue",
+        "responses": {
+          "200": {
+            "description": "Очередь задач модерации",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModerationTask"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/moderation/listings/{listingId}/decision": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "summary": "Вынести решение по объявлению питомника",
+        "operationId": "submitModerationDecision",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ListingId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject",
+                      "request_changes"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Решение зафиксировано",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetListing"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partners": {
+      "get": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Каталог ветклиник, грумеров и выгульщиков",
+        "operationId": "listPartners",
+        "security": [],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vet_clinic",
+                "groomer",
+                "walker",
+                "boarding"
+              ]
+            }
+          },
+          {
+            "name": "city",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список партнеров и специалистов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Partner"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partners/{partnerId}": {
+      "get": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Карточка ветклиники или специалиста",
+        "operationId": "getPartner",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PartnerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Детали партнера",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Partner"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partners/{partnerId}/services": {
+      "get": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Прайс-лист услуг партнера",
+        "operationId": "listPartnerServices",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PartnerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список услуг",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerService"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partners/{partnerId}/slots": {
+      "get": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Свободные тайм-слоты (в реальном времени из МИС для ветклиник)",
+        "operationId": "listPartnerSlots",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PartnerId"
+          },
+          {
+            "name": "serviceId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Доступные слоты на дату",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TimeSlot"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "МИС партнера временно недоступна (PARTNER_UNAVAILABLE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partners/verification": {
+      "post": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Отправить паспортные данные специалиста (выгул / груминг) на верификацию",
+        "operationId": "submitPartnerVerification",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "documentPhotos"
+                ],
+                "properties": {
+                  "documentPhotos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "certificates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Заявка на верификацию принята"
+          }
+        }
+      }
+    },
+    "/appointments": {
+      "get": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Список записей клиента в клиники и к специалистам",
+        "operationId": "listAppointments",
+        "responses": {
+          "200": {
+            "description": "Список записей",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Appointment"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Создать запись в ветклинику (МИС) или заказать выгул/груминг (холдирование)",
+        "operationId": "createAppointment",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppointmentInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Запись создана и подтверждена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Appointment"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Выбранный слот уже занят (SLOT_TAKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/{appointmentId}": {
+      "get": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Детали записи на прием или услугу",
+        "operationId": "getAppointment",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppointmentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Информация о записи",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Appointment"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Отменить запись (освобождение слота в МИС или расхолдирование средств)",
+        "operationId": "cancelAppointment",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppointmentId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Запись отменена"
+          }
+        }
+      }
+    },
+    "/appointments/{appointmentId}/complete": {
+      "post": {
+        "tags": [
+          "Partners"
+        ],
+        "summary": "Подтвердить выполнение услуги шеринга и разблокировать выплату исполнителю",
+        "operationId": "completeAppointment",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AppointmentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Услуга завершена, выплата подтверждена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Appointment"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Список уведомлений пользователя",
+        "operationId": "listNotifications",
+        "responses": {
+          "200": {
+            "description": "Уведомления",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Notification"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Отметить уведомления прочитанными",
+        "operationId": "markNotificationsRead",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Уведомления обновлены"
+          }
+        }
+      }
+    },
+    "/admin/metrics": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Сводка метрик по тенанту (для админа и франчайзи)",
+        "operationId": "getAdminMetrics",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Операционные метрики",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMetrics"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/sync-runs": {
+      "get": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Журнал синхронизаций с 1С, 3PL и МИС",
+        "operationId": "listSyncRuns",
+        "responses": {
+          "200": {
+            "description": "История обменов",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SyncRun"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/1c/products": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Пакетная выгрузка номенклатуры и цен из 1С",
+        "operationId": "syncOneCProducts",
+        "security": [
+          {
+            "serviceKeyAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "external1cId",
+                        "sku",
+                        "name",
+                        "price"
+                      ],
+                      "properties": {
+                        "external1cId": {
+                          "type": "string"
+                        },
+                        "sku": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "price": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Пакет принят в очередь синхронизации и переиндексации Meilisearch"
+          }
+        }
+      }
+    },
+    "/integrations/1c/stock": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Пакетное обновление остатков по 20 магазинам из 1С",
+        "operationId": "syncOneCStock",
+        "security": [
+          {
+            "serviceKeyAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "externalProductId",
+                        "externalStoreId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "externalProductId": {
+                          "type": "string"
+                        },
+                        "externalStoreId": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Остатки приняты к обновлению"
+          }
+        }
+      }
+    },
+    "/integrations/3pl/stock": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Обновление остатков на 3PL-складе в Московской области",
+        "operationId": "syncTplStock",
+        "security": [
+          {
+            "serviceKeyAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "warehouseCode",
+                  "items"
+                ],
+                "properties": {
+                  "warehouseCode": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "sku",
+                        "availableQty"
+                      ],
+                      "properties": {
+                        "sku": {
+                          "type": "string"
+                        },
+                        "availableQty": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Остатки 3PL приняты к обновлению"
+          }
+        }
+      }
+    },
+    "/webhooks/payments/{provider}": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Вебхук статуса оплаты, сплита или доната (ЮKassa, Тинькофф, CloudPayments)",
+        "operationId": "handlePaymentWebhook",
+        "security": [],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "yookassa",
+                "tinkoff_business",
+                "cloudpayments"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Событие обработано идемпотентно"
+          }
+        }
+      }
+    },
+    "/webhooks/delivery/{provider}": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Вебхук обновления статуса доставки (СДЭК, Яндекс.Доставка, Достависта)",
+        "operationId": "handleDeliveryWebhook",
+        "security": [],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cdek",
+                "yandex_delivery",
+                "dostavista"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Статус доставки обновлен"
+          }
+        }
+      }
+    },
+    "/webhooks/mis/{provider}": {
+      "post": {
+        "tags": [
+          "Integrations"
+        ],
+        "summary": "Вебхук статуса приема из МИС (Ветменеджер, Енот)",
+        "operationId": "handleMisWebhook",
+        "security": [],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vetmanager",
+                "enot"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Статус записи синхронизирован"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT access-токен, выданный после SMS OTP-аутентификации"
+      },
+      "serviceKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Service-Key",
+        "description": "Сервисный ключ для интеграций с 1С и 3PL-операторами"
+      }
+    },
+    "parameters": {
+      "Page": {
+        "name": "page",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      "PageSize": {
+        "name": "pageSize",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "description": "Ключ идемпотентности для защиты от повторного создания платежей и заказов"
+      },
+      "AddressId": {
+        "name": "addressId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "PetId": {
+        "name": "petId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ProductId": {
+        "name": "productId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "StoreId": {
+        "name": "storeId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ItemId": {
+        "name": "itemId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "OrderId": {
+        "name": "orderId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "PaymentId": {
+        "name": "paymentId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ShelterId": {
+        "name": "shelterId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SubscriptionId": {
+        "name": "subscriptionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "ListingId": {
+        "name": "listingId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "PartnerId": {
+        "name": "partnerId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "AppointmentId": {
+        "name": "appointmentId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "responses": {
+      "ErrorResponse": {
+        "description": "Ошибка выполнения запроса",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "OUT_OF_STOCK"
+          },
+          "message": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "AuthTokens": {
+        "type": "object",
+        "required": [
+          "accessToken",
+          "refreshToken",
+          "expiresIn"
+        ],
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "integer"
+          }
+        }
+      },
+      "PetSpecies": {
+        "type": "string",
+        "enum": [
+          "dog",
+          "cat",
+          "bird",
+          "rodent",
+          "other"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "id",
+          "tenantId",
+          "phone",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "seller",
+              "kennel",
+              "partner",
+              "moderator",
+              "franchise_admin",
+              "super_admin"
+            ]
+          }
+        }
+      },
+      "UserAddressInput": {
+        "type": "object",
+        "required": [
+          "city",
+          "street",
+          "house"
+        ],
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "street": {
+            "type": "string"
+          },
+          "house": {
+            "type": "string"
+          },
+          "apartment": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UserAddress": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserAddressInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ]
+      },
+      "PetProfileInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "species"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Ричи"
+          },
+          "species": {
+            "$ref": "#/components/schemas/PetSpecies"
+          },
+          "breed": {
+            "type": "string",
+            "example": "Вельш-корги пемброк"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "weightKg": {
+            "type": "number"
+          },
+          "allergies": {
+            "type": "string"
+          },
+          "vetPassportNo": {
+            "type": "string"
+          }
+        }
+      },
+      "PetProfile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PetProfileInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ]
+      },
+      "Category": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parentId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "targetSpecies": {
+            "$ref": "#/components/schemas/PetSpecies"
+          }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "required": [
+          "id",
+          "categoryId",
+          "sku",
+          "name",
+          "price",
+          "isActive"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sellerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "weightGrams": {
+            "type": "integer"
+          },
+          "targetSpecies": {
+            "$ref": "#/components/schemas/PetSpecies"
+          },
+          "breedSize": {
+            "type": "string",
+            "enum": [
+              "small",
+              "medium",
+              "large",
+              "universal"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "rating": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SellerProductInput": {
+        "type": "object",
+        "required": [
+          "categoryId",
+          "sku",
+          "name",
+          "price"
+        ],
+        "properties": {
+          "categoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "weightGrams": {
+            "type": "integer"
+          },
+          "targetSpecies": {
+            "$ref": "#/components/schemas/PetSpecies"
+          },
+          "stockQuantity": {
+            "type": "integer"
+          }
+        }
+      },
+      "ProductPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          }
+        }
+      },
+      "Store": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "city",
+          "address",
+          "isPickupPoint"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "workingHours": {
+            "type": "string"
+          },
+          "isPickupPoint": {
+            "type": "boolean"
+          },
+          "isTplWarehouse": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StoreStockItem": {
+        "type": "object",
+        "required": [
+          "storeId",
+          "storeName",
+          "city",
+          "availableQuantity"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "availableQuantity": {
+            "type": "integer"
+          }
+        }
+      },
+      "ProductReview": {
+        "type": "object",
+        "required": [
+          "id",
+          "productId",
+          "userId",
+          "rating",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rating": {
+            "type": "integer"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Cart": {
+        "type": "object",
+        "required": [
+          "items",
+          "subtotal"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "productId",
+                "productName",
+                "quantity",
+                "unitPrice"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "productId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "productName": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer"
+                },
+                "unitPrice": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "subtotal": {
+            "type": "number"
+          }
+        }
+      },
+      "CreateOrderInput": {
+        "type": "object",
+        "required": [
+          "deliveryType"
+        ],
+        "properties": {
+          "deliveryType": {
+            "type": "string",
+            "enum": [
+              "pickup",
+              "courier",
+              "pvz"
+            ]
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addressId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryProvider": {
+            "type": "string",
+            "enum": [
+              "cdek",
+              "yandex_delivery",
+              "dostavista",
+              "own_pickup"
+            ]
+          },
+          "bonusPointsToUse": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Order": {
+        "type": "object",
+        "required": [
+          "id",
+          "orderNumber",
+          "status",
+          "deliveryType",
+          "totalAmount",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "awaiting_payment",
+              "paid",
+              "assembling",
+              "ready_for_pickup",
+              "delivering",
+              "completed",
+              "cancelled",
+              "refunded"
+            ]
+          },
+          "deliveryType": {
+            "type": "string",
+            "enum": [
+              "pickup",
+              "courier",
+              "pvz"
+            ]
+          },
+          "itemsSubtotal": {
+            "type": "number"
+          },
+          "deliveryCost": {
+            "type": "number"
+          },
+          "bonusPointsUsed": {
+            "type": "integer"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "reservedUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OrderCreatedResponse": {
+        "type": "object",
+        "required": [
+          "order",
+          "paymentId",
+          "confirmationUrl"
+        ],
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmationUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "Payment": {
+        "type": "object",
+        "required": [
+          "id",
+          "purpose",
+          "provider",
+          "amount",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "order",
+              "donation",
+              "service_escrow",
+              "listing_promotion"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "held",
+              "succeeded",
+              "cancelled",
+              "failed",
+              "refunded"
+            ]
+          },
+          "isEscrow": {
+            "type": "boolean"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "PaymentSplit": {
+        "type": "object",
+        "required": [
+          "id",
+          "paymentId",
+          "platformFee",
+          "recipientAmount",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sellerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "platformFee": {
+            "type": "number"
+          },
+          "recipientAmount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "settled",
+              "failed"
+            ]
+          }
+        }
+      },
+      "DeliveryQuoteOption": {
+        "type": "object",
+        "required": [
+          "provider",
+          "deliveryType",
+          "price",
+          "estimatedDays"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "cdek",
+              "yandex_delivery",
+              "dostavista",
+              "own_pickup"
+            ]
+          },
+          "deliveryType": {
+            "type": "string",
+            "enum": [
+              "pickup",
+              "courier",
+              "pvz"
+            ]
+          },
+          "price": {
+            "type": "number"
+          },
+          "estimatedDays": {
+            "type": "integer"
+          }
+        }
+      },
+      "Shipment": {
+        "type": "object",
+        "required": [
+          "id",
+          "orderId",
+          "provider",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "externalTrackingId": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "handed_over",
+              "in_transit",
+              "ready_for_pickup",
+              "delivered",
+              "cancelled"
+            ]
+          },
+          "etaAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "LoyaltyAccount": {
+        "type": "object",
+        "required": [
+          "pointsBalance",
+          "karmaScore",
+          "level",
+          "cashbackPercent"
+        ],
+        "properties": {
+          "pointsBalance": {
+            "type": "integer"
+          },
+          "karmaScore": {
+            "type": "integer"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "base",
+              "friend",
+              "guardian",
+              "ambassador"
+            ]
+          },
+          "cashbackPercent": {
+            "type": "number"
+          }
+        }
+      },
+      "LoyaltyTransaction": {
+        "type": "object",
+        "required": [
+          "id",
+          "txType",
+          "pointsDelta",
+          "karmaDelta",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "txType": {
+            "type": "string",
+            "enum": [
+              "accrual_order",
+              "accrual_donation",
+              "accrual_appointment",
+              "redemption",
+              "expiration"
+            ]
+          },
+          "pointsDelta": {
+            "type": "integer"
+          },
+          "karmaDelta": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Shelter": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "city",
+          "inn",
+          "isVerified"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "inn": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "monthlyGoal": {
+            "type": "number"
+          },
+          "collectedThisMonth": {
+            "type": "number"
+          },
+          "isVerified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Donation": {
+        "type": "object",
+        "required": [
+          "id",
+          "shelterId",
+          "amount",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shelterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "succeeded",
+              "failed"
+            ]
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "DonationSession": {
+        "type": "object",
+        "required": [
+          "donationId",
+          "nkoWidgetId",
+          "redirectUrl"
+        ],
+        "properties": {
+          "donationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nkoWidgetId": {
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "DonationSubscription": {
+        "type": "object",
+        "required": [
+          "id",
+          "shelterId",
+          "monthlyAmount",
+          "billingDay",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shelterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "monthlyAmount": {
+            "type": "number"
+          },
+          "billingDay": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "active",
+              "paused",
+              "cancelled"
+            ]
+          },
+          "nextBillingDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "PetListingInput": {
+        "type": "object",
+        "required": [
+          "species",
+          "breed",
+          "price",
+          "city",
+          "description",
+          "photos"
+        ],
+        "properties": {
+          "species": {
+            "$ref": "#/components/schemas/PetSpecies"
+          },
+          "breed": {
+            "type": "string"
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "price": {
+            "type": "number"
+          },
+          "city": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "hasPedigree": {
+            "type": "boolean"
+          },
+          "hasVetPassport": {
+            "type": "boolean"
+          },
+          "vetPassportNo": {
+            "type": "string"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        }
+      },
+      "PetListing": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PetListingInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "kennelId",
+              "status"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kennelId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "pending_moderation",
+                  "auto_rejected",
+                  "needs_changes",
+                  "active",
+                  "reserved",
+                  "closed",
+                  "rejected",
+                  "archived"
+                ]
+              },
+              "isPromoted": {
+                "type": "boolean"
+              },
+              "reservedUntil": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              }
+            }
+          }
+        ]
+      },
+      "ModerationTask": {
+        "type": "object",
+        "required": [
+          "id",
+          "listingId",
+          "autoChecks",
+          "slaDeadline"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listingId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "autoChecks": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "slaDeadline": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Partner": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "city",
+          "onlineBooking"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "vet_clinic",
+              "groomer",
+              "walker",
+              "boarding"
+            ]
+          },
+          "city": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "misProvider": {
+            "type": "string",
+            "nullable": true
+          },
+          "passportVerification": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "verified",
+              "rejected"
+            ]
+          },
+          "onlineBooking": {
+            "type": "boolean"
+          },
+          "rating": {
+            "type": "number"
+          }
+        }
+      },
+      "PartnerService": {
+        "type": "object",
+        "required": [
+          "id",
+          "partnerId",
+          "name",
+          "durationMinutes",
+          "price",
+          "requiresEscrow"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer"
+          },
+          "price": {
+            "type": "number"
+          },
+          "requiresEscrow": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TimeSlot": {
+        "type": "object",
+        "required": [
+          "startAt",
+          "endAt",
+          "specialistName"
+        ],
+        "properties": {
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "specialistName": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateAppointmentInput": {
+        "type": "object",
+        "required": [
+          "partnerId",
+          "serviceId",
+          "startAt"
+        ],
+        "properties": {
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "petId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Appointment": {
+        "type": "object",
+        "required": [
+          "id",
+          "partnerId",
+          "serviceId",
+          "startAt",
+          "status",
+          "price"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "partnerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "petId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "booked",
+              "confirmed",
+              "in_progress",
+              "completed",
+              "cancelled",
+              "no_show"
+            ]
+          },
+          "externalMisAppointmentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "type": "number"
+          },
+          "paymentUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "required": [
+          "id",
+          "eventCode",
+          "channel",
+          "title",
+          "body",
+          "isRead",
+          "sentAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventCode": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "sms",
+              "whatsapp",
+              "push",
+              "email"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "isRead": {
+            "type": "boolean"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminMetrics": {
+        "type": "object",
+        "required": [
+          "ordersCount",
+          "gmvAmount",
+          "averageCheck",
+          "moderationQueueSize"
+        ],
+        "properties": {
+          "ordersCount": {
+            "type": "integer"
+          },
+          "gmvAmount": {
+            "type": "number"
+          },
+          "averageCheck": {
+            "type": "number"
+          },
+          "moderationQueueSize": {
+            "type": "integer"
+          }
+        }
+      },
+      "SyncRun": {
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "entityScope",
+          "status",
+          "processedCount",
+          "errorCount",
+          "startedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "onec",
+              "tpl_warehouse",
+              "mis_vetmanager",
+              "mis_enot"
+            ]
+          },
+          "entityScope": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "processedCount": {
+            "type": "integer"
+          },
+          "errorCount": {
+            "type": "integer"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  }
+}
