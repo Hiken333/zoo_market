@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_Moderation"
+                  targetNamespace="http://pet-ecosystem.local/bpmn/moderation"
+                  exporter="Pet Ecosystem"
+                  exporterVersion="1.0">
+
+  <bpmn:collaboration id="Collab_Moderation">
+    <bpmn:participant id="Participant_Moderation" name="Модерация объявления питомника (Pet Ecosystem Platform)" processRef="Process_KennelModeration" />
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_KennelModeration" name="Модерация объявления питомника" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_Moderation">
+      <bpmn:lane id="Lane_Kennel" name="Питомник / Заводчик">
+        <bpmn:flowNodeRef>StartEvent_Created</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Submit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_FixListing</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Platform" name="Система Pet Ecosystem">
+        <bpmn:flowNodeRef>Task_CheckKennel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CheckContent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_CheckVetPassport</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AutoPassed</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_AutoReject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ManualNeeded</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Publish</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Published</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>EndEvent_Rejected</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Moderator" name="Модератор">
+        <bpmn:flowNodeRef>Task_ManualReview</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_ModDecision</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="StartEvent_Created" name="Объявление создано">
+      <bpmn:outgoing>Flow_Start_Submit</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:userTask id="Task_Submit" name="Отправить объявление на модерацию">
+      <bpmn:incoming>Flow_Start_Submit</bpmn:incoming>
+      <bpmn:incoming>Flow_Fix_Submit</bpmn:incoming>
+      <bpmn:outgoing>Flow_Submit_CheckKennel</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="Task_CheckKennel" name="Проверить верификацию питомника и черный список">
+      <bpmn:incoming>Flow_Submit_CheckKennel</bpmn:incoming>
+      <bpmn:outgoing>Flow_Kennel_Content</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_CheckContent" name="Проверить описание, цену и фото (стоп-слова и дубли)">
+      <bpmn:incoming>Flow_Kennel_Content</bpmn:incoming>
+      <bpmn:outgoing>Flow_Content_Vet</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="Task_CheckVetPassport" name="Проверить ветпаспорт и прививки через МИС">
+      <bpmn:incoming>Flow_Content_Vet</bpmn:incoming>
+      <bpmn:outgoing>Flow_Vet_AutoGw</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_AutoPassed" name="Автопроверка пройдена?">
+      <bpmn:incoming>Flow_Vet_AutoGw</bpmn:incoming>
+      <bpmn:outgoing>Flow_Auto_No</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Auto_Yes</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="Task_AutoReject" name="Зафиксировать автоотказ и уведомить питомник">
+      <bpmn:incoming>Flow_Auto_No</bpmn:incoming>
+      <bpmn:outgoing>Flow_AutoReject_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="Gateway_ManualNeeded" name="Нужна ручная проверка?">
+      <bpmn:incoming>Flow_Auto_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Manual_No</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Manual_Yes</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="Task_ManualReview" name="Проверить документы, фото и породу вручную (SLA 4ч)">
+      <bpmn:incoming>Flow_Manual_Yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Review_Decision</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_ModDecision" name="Решение модератора">
+      <bpmn:incoming>Flow_Review_Decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Decision_Approve</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Decision_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Decision_Changes</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="Task_FixListing" name="Доработать объявление по замечаниям (до 7 дней)">
+      <bpmn:incoming>Flow_Decision_Changes</bpmn:incoming>
+      <bpmn:outgoing>Flow_Fix_Submit</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:serviceTask id="Task_Publish" name="Опубликовать на витрине и отправить уведомление">
+      <bpmn:incoming>Flow_Manual_No</bpmn:incoming>
+      <bpmn:incoming>Flow_Decision_Approve</bpmn:incoming>
+      <bpmn:outgoing>Flow_Publish_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="EndEvent_Published" name="Объявление опубликовано">
+      <bpmn:incoming>Flow_Publish_End</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:endEvent id="EndEvent_Rejected" name="Объявление отклонено">
+      <bpmn:incoming>Flow_AutoReject_End</bpmn:incoming>
+      <bpmn:incoming>Flow_Decision_Reject</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="Flow_Start_Submit" sourceRef="StartEvent_Created" targetRef="Task_Submit" />
+    <bpmn:sequenceFlow id="Flow_Submit_CheckKennel" sourceRef="Task_Submit" targetRef="Task_CheckKennel" />
+    <bpmn:sequenceFlow id="Flow_Kennel_Content" sourceRef="Task_CheckKennel" targetRef="Task_CheckContent" />
+    <bpmn:sequenceFlow id="Flow_Content_Vet" sourceRef="Task_CheckContent" targetRef="Task_CheckVetPassport" />
+    <bpmn:sequenceFlow id="Flow_Vet_AutoGw" sourceRef="Task_CheckVetPassport" targetRef="Gateway_AutoPassed" />
+    <bpmn:sequenceFlow id="Flow_Auto_No" name="Нет" sourceRef="Gateway_AutoPassed" targetRef="Task_AutoReject" />
+    <bpmn:sequenceFlow id="Flow_Auto_Yes" name="Да" sourceRef="Gateway_AutoPassed" targetRef="Gateway_ManualNeeded" />
+    <bpmn:sequenceFlow id="Flow_AutoReject_End" sourceRef="Task_AutoReject" targetRef="EndEvent_Rejected" />
+    <bpmn:sequenceFlow id="Flow_Manual_No" name="Нет (низкий риск)" sourceRef="Gateway_ManualNeeded" targetRef="Task_Publish" />
+    <bpmn:sequenceFlow id="Flow_Manual_Yes" name="Да" sourceRef="Gateway_ManualNeeded" targetRef="Task_ManualReview" />
+    <bpmn:sequenceFlow id="Flow_Review_Decision" sourceRef="Task_ManualReview" targetRef="Gateway_ModDecision" />
+    <bpmn:sequenceFlow id="Flow_Decision_Approve" name="Одобрить" sourceRef="Gateway_ModDecision" targetRef="Task_Publish" />
+    <bpmn:sequenceFlow id="Flow_Decision_Reject" name="Отклонить" sourceRef="Gateway_ModDecision" targetRef="EndEvent_Rejected" />
+    <bpmn:sequenceFlow id="Flow_Decision_Changes" name="На доработку" sourceRef="Gateway_ModDecision" targetRef="Task_FixListing" />
+    <bpmn:sequenceFlow id="Flow_Fix_Submit" sourceRef="Task_FixListing" targetRef="Task_Submit" />
+    <bpmn:sequenceFlow id="Flow_Publish_End" sourceRef="Task_Publish" targetRef="EndEvent_Published" />
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Moderation">
+    <bpmndi:BPMNPlane id="BPMNPlane_Moderation" bpmnElement="Collab_Moderation">
+      <bpmndi:BPMNShape id="Shape_Participant_Moderation" bpmnElement="Participant_Moderation" isHorizontal="true">
+        <dc:Bounds x="130" y="60" width="1480" height="740" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Kennel" bpmnElement="Lane_Kennel" isHorizontal="true">
+        <dc:Bounds x="160" y="60" width="1450" height="200" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Platform" bpmnElement="Lane_Platform" isHorizontal="true">
+        <dc:Bounds x="160" y="260" width="1450" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Lane_Moderator" bpmnElement="Lane_Moderator" isHorizontal="true">
+        <dc:Bounds x="160" y="580" width="1450" height="220" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_StartEvent_Created" bpmnElement="StartEvent_Created">
+        <dc:Bounds x="200" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Submit" bpmnElement="Task_Submit">
+        <dc:Bounds x="290" y="120" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_FixListing" bpmnElement="Task_FixListing">
+        <dc:Bounds x="1350" y="120" width="140" height="80" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_CheckKennel" bpmnElement="Task_CheckKennel">
+        <dc:Bounds x="290" y="310" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_CheckContent" bpmnElement="Task_CheckContent">
+        <dc:Bounds x="470" y="310" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_CheckVetPassport" bpmnElement="Task_CheckVetPassport">
+        <dc:Bounds x="650" y="310" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_AutoPassed" bpmnElement="Gateway_AutoPassed" isMarkerVisible="true">
+        <dc:Bounds x="835" y="325" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_AutoReject" bpmnElement="Task_AutoReject">
+        <dc:Bounds x="795" y="450" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_ManualNeeded" bpmnElement="Gateway_ManualNeeded" isMarkerVisible="true">
+        <dc:Bounds x="965" y="325" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Publish" bpmnElement="Task_Publish">
+        <dc:Bounds x="1150" y="310" width="140" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_Published" bpmnElement="EndEvent_Published">
+        <dc:Bounds x="1360" y="332" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_EndEvent_Rejected" bpmnElement="EndEvent_Rejected">
+        <dc:Bounds x="1360" y="472" width="36" height="36" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNShape id="Shape_Task_ManualReview" bpmnElement="Task_ManualReview">
+        <dc:Bounds x="925" y="650" width="130" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_ModDecision" bpmnElement="Gateway_ModDecision" isMarkerVisible="true">
+        <dc:Bounds x="1125" y="665" width="50" height="50" />
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="Edge_Start_Submit" bpmnElement="Flow_Start_Submit">
+        <di:waypoint x="236" y="160" />
+        <di:waypoint x="290" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Submit_CheckKennel" bpmnElement="Flow_Submit_CheckKennel">
+        <di:waypoint x="355" y="200" />
+        <di:waypoint x="355" y="310" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Kennel_Content" bpmnElement="Flow_Kennel_Content">
+        <di:waypoint x="420" y="350" />
+        <di:waypoint x="470" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Content_Vet" bpmnElement="Flow_Content_Vet">
+        <di:waypoint x="600" y="350" />
+        <di:waypoint x="650" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Vet_AutoGw" bpmnElement="Flow_Vet_AutoGw">
+        <di:waypoint x="780" y="350" />
+        <di:waypoint x="835" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Auto_No" bpmnElement="Flow_Auto_No">
+        <di:waypoint x="860" y="375" />
+        <di:waypoint x="860" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Auto_Yes" bpmnElement="Flow_Auto_Yes">
+        <di:waypoint x="885" y="350" />
+        <di:waypoint x="965" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_AutoReject_End" bpmnElement="Flow_AutoReject_End">
+        <di:waypoint x="925" y="490" />
+        <di:waypoint x="1360" y="490" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Manual_No" bpmnElement="Flow_Manual_No">
+        <di:waypoint x="1015" y="350" />
+        <di:waypoint x="1150" y="350" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Manual_Yes" bpmnElement="Flow_Manual_Yes">
+        <di:waypoint x="990" y="375" />
+        <di:waypoint x="990" y="650" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Review_Decision" bpmnElement="Flow_Review_Decision">
+        <di:waypoint x="1055" y="690" />
+        <di:waypoint x="1125" y="690" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Decision_Approve" bpmnElement="Flow_Decision_Approve">
+        <di:waypoint x="1150" y="665" />
+        <di:waypoint x="1150" y="420" />
+        <di:waypoint x="1220" y="420" />
+        <di:waypoint x="1220" y="390" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Decision_Reject" bpmnElement="Flow_Decision_Reject">
+        <di:waypoint x="1175" y="690" />
+        <di:waypoint x="1378" y="690" />
+        <di:waypoint x="1378" y="508" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Decision_Changes" bpmnElement="Flow_Decision_Changes">
+        <di:waypoint x="1150" y="715" />
+        <di:waypoint x="1150" y="760" />
+        <di:waypoint x="1540" y="760" />
+        <di:waypoint x="1540" y="160" />
+        <di:waypoint x="1490" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Fix_Submit" bpmnElement="Flow_Fix_Submit">
+        <di:waypoint x="1420" y="120" />
+        <di:waypoint x="1420" y="85" />
+        <di:waypoint x="355" y="85" />
+        <di:waypoint x="355" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Publish_End" bpmnElement="Flow_Publish_End">
+        <di:waypoint x="1290" y="350" />
+        <di:waypoint x="1360" y="350" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
